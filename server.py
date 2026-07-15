@@ -1,165 +1,160 @@
- 
-import os                              # Para leer variables de entorno (.env)
-import mysql.connector                 # Librería para conectarnos a MySQL/MariaDB
-from mysql.connector import Error      # Clase de error específica de MySQL/MariaDB
-from dotenv import load_dotenv         # Para cargar el archivo .env con nuestras credenciales
-from fastmcp import FastMCP            # Framework para crear el servidor MCP
-from openai import OpenAI              # Cliente oficial para conectarnos a la API de OpenAI (ChatGPT)
- 
-# Cargamos las variables definidas en el archivo .env (host de BD, usuario,
-# password, nombre de la base y la API key de OpenAI) para no dejarlas escritas
-# directamente en el código (esto es una buena práctica de seguridad).
+import os
+# Importa el módulo 'os' para leer variables de entorno del sistema
+
+import mysql.connector
+# Importa el conector oficial de MySQL para Python
+
+from mysql.connector import Error
+# Importa la clase Error para capturar excepciones específicas de MySQL
+
+from dotenv import load_dotenv
+# Importa la función que carga variables desde un archivo .env
+
+from fastmcp import FastMCP
+# Importa la clase principal del framework MCP (Model Context Protocol)
+
+from openai import OpenAI
+# Importa el cliente de OpenAI (se usará también para Groq, que es compatible)
+
 load_dotenv()
- 
-# Creamos la instancia principal del servidor MCP y le damos un nombre.
-# A partir de aquí, cada función marcada con @mcp.tool se convierte en un
-# "método" que el servidor expone y que puede ser llamado desde el MCP Inspector.
+# Ejecuta la carga de variables de entorno definidas en el archivo .env
+# (quedan disponibles vía os.getenv)
+
 mcp = FastMCP("Servidor Demo")
- 
- 
+# Crea la instancia del servidor MCP, con el nombre "Servidor Demo"
+
+
 def conectar_bd():
-    """
-    Crea y regresa una conexión a la base de datos usando los datos del .env.
-    Esta función NO es un @mcp.tool, es una función auxiliar interna que se
-    usa dentro de consultar_bd() para no repetir el código de conexión.
-    """
+    # Define una función que crea y regresa una conexión a la base de datos
+    """Crea y regresa una conexión a la base de datos usando datos del .env"""
+    # Docstring: explica el propósito de la función
+
     return mysql.connector.connect(
-        host=os.getenv("DB_HOST"),          # Dirección del servidor de la BD (ej. 127.0.0.1)
-        port=os.getenv("DB_PORT"),          # Puerto de conexión (por default MySQL/MariaDB usa 3306)
-        user=os.getenv("DB_USER"),          # Usuario con permisos sobre la base de datos
-        password=os.getenv("DB_PASSWORD"),  # Contraseña de ese usuario
-        database=os.getenv("DB_NAME"),      # Nombre de la base de datos a la que nos conectamos
+        # Llama al método connect() del conector MySQL y regresa el objeto conexión
+        host=os.getenv("DB_HOST"),
+        # Lee el host de la BD desde la variable de entorno DB_HOST
+        port=os.getenv("DB_PORT"),
+        # Lee el puerto de la BD desde la variable de entorno DB_PORT
+        user=os.getenv("DB_USER"),
+        # Lee el usuario de la BD desde la variable de entorno DB_USER
+        password=os.getenv("DB_PASSWORD"),
+        # Lee la contraseña de la BD desde la variable de entorno DB_PASSWORD
+        database=os.getenv("DB_NAME"),
+        # Lee el nombre de la base de datos desde la variable de entorno DB_NAME
     )
- 
- 
-# -----------------------------------------------------------------------------
-# Métodos de prueba simples (no forman parte de los 3 requeridos por la
-# actividad, pero se dejan porque ya estaban en el proyecto original)
-# -----------------------------------------------------------------------------
+
+
 @mcp.tool
+# Decorador que registra la siguiente función como una "tool" (herramienta)
+# disponible para el servidor MCP
 def suma(a: int, b: int) -> int:
-    """Suma dos números y regresa el resultado. Método de prueba básico."""
+    # Define la función suma, recibe dos enteros y regresa un entero
+    """Suma dos números"""
+    # Docstring: descripción que verá el cliente/modelo que use esta tool
     return a + b
- 
- 
+    # Regresa la suma de los dos parámetros
+
+
 @mcp.tool
+# Registra saludar() como otra tool del servidor
 def saludar(nombre: str) -> str:
-    """Regresa un saludo con el nombre que se le pase. Método de prueba básico."""
+    # Define la función, recibe un string (nombre) y regresa un string
     return f"Hola {nombre}"
- 
- 
-# =============================================================================
-# MÉTODO 1: Crear un archivo y guardar información en texto plano
-# =============================================================================
+    # Regresa un saludo formateado con el nombre recibido
+
+
 @mcp.tool
+# Registra crear_archivo() como tool
 def crear_archivo(nombre_archivo: str, contenido: str) -> str:
-    """
-    Crea (o sobrescribe) un archivo de texto en el disco y guarda dentro
-    el contenido en texto plano que se reciba como parámetro.
- 
-    Parámetros:
-        nombre_archivo (str): nombre o ruta del archivo a crear, ej. "notas.txt"
-        contenido (str): texto que se va a escribir dentro del archivo
- 
-    Regresa:
-        str: mensaje confirmando que el archivo se creó, o el error si algo falló
-    """
+    # Recibe el nombre del archivo y el contenido a escribir
+    """Crea un archivo de texto con el contenido especificado."""
+    # Docstring descriptivo
     try:
-        # "w" = modo escritura (crea el archivo si no existe, y lo sobrescribe si ya existe)
-        # encoding="utf-8" asegura que acentos y caracteres especiales se guarden bien
+        # Inicia bloque try para capturar posibles errores de E/S
         with open(nombre_archivo, "w", encoding="utf-8") as archivo:
-            archivo.write(contenido)  # Escribimos el texto plano dentro del archivo
- 
+            # Abre (o crea) el archivo en modo escritura ("w") con codificación UTF-8
+            # El "with" garantiza que el archivo se cierre automáticamente al terminar
+            archivo.write(contenido)
+            # Escribe el contenido recibido dentro del archivo
         return f"Archivo '{nombre_archivo}' creado correctamente"
- 
+        # Si todo salió bien, regresa mensaje de éxito
+
     except Exception as e:
-        # Capturamos cualquier error (permisos denegados, ruta inválida, etc.)
+        # Captura cualquier excepción (permisos, ruta inválida, etc.)
         return f"Error: {str(e)}"
- 
- 
-# =============================================================================
-# MÉTODO 2: Conectarse a una base de datos y ejecutar una consulta
-# =============================================================================
+        # Regresa un mensaje de error con el detalle de la excepción
+
+
 @mcp.tool
+# Registra consultar_bd() como tool
 def consultar_bd(consulta: str) -> str:
-    """
-    Recibe una consulta SQL (normalmente un SELECT), la ejecuta contra la
-    base de datos configurada en el .env, y regresa los resultados.
- 
-    Parámetros:
-        consulta (str): la sentencia SQL a ejecutar, ej. "SELECT * FROM clientes;"
- 
-    Regresa:
-        str: los resultados de la consulta convertidos a texto, o el error si falla
-    """
+    # Recibe una cadena con la consulta SQL a ejecutar
+    """Ejecuta una consulta SQL de tipo SELECT y regresa los resultados."""
+    # Docstring descriptivo
     try:
-        conexion = conectar_bd()          # Abrimos la conexión usando la función auxiliar
-        cursor = conexion.cursor()        # El cursor es lo que nos permite ejecutar SQL
-        cursor.execute(consulta)          # Ejecutamos la consulta que llegó como parámetro
-        resultados = cursor.fetchall()    # Traemos todas las filas que regresó la consulta
- 
-        cursor.close()                    # Cerramos el cursor (ya no lo necesitamos)
-        conexion.close()                  # Cerramos la conexión a la base de datos
- 
-        return str(resultados)            # Convertimos la lista de resultados a texto
- 
+        # Inicia bloque try para capturar errores de conexión/consulta
+        conexion = conectar_bd()
+        # Abre una nueva conexión a la BD usando la función definida arriba
+        cursor = conexion.cursor()
+        # Crea un cursor para poder ejecutar sentencias SQL
+        cursor.execute(consulta)
+        # Ejecuta la consulta SQL recibida como parámetro
+        resultados = cursor.fetchall()
+        # Obtiene todas las filas resultantes de la consulta
+        cursor.close()
+        # Cierra el cursor para liberar recursos
+        conexion.close()
+        # Cierra la conexión a la base de datos
+        return str(resultados)
+        # Convierte los resultados (lista de tuplas) a string y los regresa
+
     except Error as e:
-        # Error es la excepción propia de mysql.connector: credenciales inválidas,
-        # tabla inexistente, sintaxis SQL incorrecta, etc.
+        # Captura errores específicos de mysql.connector (sintaxis SQL, conexión, etc.)
         return f"Error de base de datos: {str(e)}"
- 
- 
-# =============================================================================
-# MÉTODO 3: Conectarse a una IA (ChatGPT / OpenAI) y ejecutar un prompt
-# =============================================================================
- 
-# Creamos el cliente de OpenAI una sola vez, fuera de la función, para no
-# tener que reconstruirlo cada vez que alguien llame a preguntar_ia().
-# No se especifica base_url porque OpenAI es el servicio nativo de esta librería.
+        # Regresa un mensaje de error con el detalle
+
+
 cliente_ia = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY")  # La API key se lee del .env, nunca se escribe aquí
+    # Crea una instancia del cliente OpenAI (reutilizado para Groq)
+    api_key=os.getenv("GROQ_API_KEY"),
+    # Usa la API key de Groq leída del .env
+    base_url="https://api.groq.com/openai/v1"
+    # Apunta el cliente al endpoint de Groq en vez del de OpenAI
 )
- 
- 
+
+
 @mcp.tool
+# Registra preguntar_ia() como tool
 def preguntar_ia(pregunta: str) -> str:
-    """
-    Envía un prompt (pregunta) a ChatGPT usando la API de OpenAI y regresa
-    el texto generado por la IA para mostrarlo en pantalla.
- 
-    Parámetros:
-        pregunta (str): el prompt o pregunta que se le quiere hacer a la IA
- 
-    Regresa:
-        str: la respuesta generada por ChatGPT, o un mensaje de error si algo falla
-    """
+    # Recibe la pregunta del usuario como string
+    """Envía una pregunta a la IA (Groq/Llama) y regresa la respuesta generada."""
+    # Docstring descriptivo
     try:
-        # chat.completions.create() es el método que envía la conversación al modelo
+        # Inicia bloque try para capturar errores de la llamada a la API
         respuesta = cliente_ia.chat.completions.create(
-            model="gpt-4o-mini",  # Modelo de OpenAI: rápido y económico para pruebas
+            # Llama al endpoint de chat completions
+            model="llama-3.3-70b-versatile",
+            # Especifica el modelo de Groq a usar
             messages=[
-                # El mensaje "system" define el comportamiento general del asistente
+                # Lista de mensajes que arma la conversación
                 {"role": "system", "content": "Eres un asistente útil y conciso."},
-                # El mensaje "user" es el prompt que el usuario quiere que la IA responda
+                # Mensaje de sistema: define el comportamiento del asistente
                 {"role": "user", "content": pregunta}
+                # Mensaje del usuario: la pregunta recibida como parámetro
             ],
-            max_tokens=500,  # Límite de longitud de la respuesta generada
+            max_tokens=500,
+            # Límite máximo de tokens en la respuesta generada
         )
- 
-        # La respuesta viene en una estructura anidada; aquí extraemos solo el texto
         return respuesta.choices[0].message.content
- 
+        # Extrae y regresa solo el texto de la primera respuesta generada
+
     except Exception as e:
-        # Captura errores de red, de autenticación (API key inválida), de saldo
-        # insuficiente en la cuenta de OpenAI, etc.
+        # Captura cualquier error (API caída, key inválida, etc.)
         return f"Error al consultar la IA: {str(e)}"
- 
- 
-# -----------------------------------------------------------------------------
-# Punto de entrada: esto se ejecuta solo cuando corres "python3 server.py"
-# directamente (no cuando el archivo se importa desde otro módulo).
-# mcp.run() levanta el servidor MCP y lo deja escuchando peticiones.
-# -----------------------------------------------------------------------------
+        # Regresa un mensaje de error con el detalle
+
+
 if __name__ == "__main__":
+    # Verifica que el script se esté ejecutando directamente (no importado)
     mcp.run()
- 
+    # Inicia el servidor MCP, quedando a la espera de peticiones
